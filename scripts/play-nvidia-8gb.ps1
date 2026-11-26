@@ -33,6 +33,8 @@ $settings = @{
     VICTORY_EARLY_TABLES = '1'
     # 16 GB of RAM (#281): windows on the card keep their CPU side in plain memory.
     VICTORY_WINDOW_PLAIN = '1'
+    # 16 GB of RAM (#206): idle textures go under memory pressure, fewer empty blocks are kept.
+    VICTORY_RESIDENCY = '1'
     # Pipelines: few workers at the lowest priority on a 10-core laptop CPU (#143).
     VICTORY_PIPELINE_WORKERS = '4'; VICTORY_PIPELINE_LOWEST = '1'
     # From play.ps1.
@@ -49,6 +51,9 @@ if ($Safe) {
     $settings.VICTORY_TEXTURE_NO_WAIT = '1'; $settings.VICTORY_CARD_STEPS = '2'; $settings.VICTORY_WIDE_BACK = '1'
     $settings.VICTORY_THIN = '1'; $settings.VICTORY_THIN_THREADS = '6'
     $settings.VICTORY_JOIN_PARTS = '8'; $settings.VICTORY_UPLOAD_AHEAD = '1'
+    # Less memory (#206, run xtx-xcuts: 26.3 GB committed, was 29.3): buffers the card reads
+    # where the title keeps them, windows cut on 1 MiB.
+    $settings.VICTORY_PORT_ALL = '1'; $settings.VICTORY_WINDOW_KB = '1024'
 }
 foreach ($k in $More.Keys) { $settings[$k] = $More[$k] }
 
