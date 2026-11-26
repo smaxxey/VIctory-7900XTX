@@ -731,6 +731,7 @@ mod tests {
             at: 0,
             scratch: 7,
             bytes: 16,
+            split: false,
             result: 256,
         };
         let transition = |flags| {
@@ -872,7 +873,7 @@ mod tests {
         let found = find_clamps(&wide, &psos, &mut next);
         assert!(found[0].split);
         assert_eq!(found[0].bytes, 24);
-        let kept = keep_clamped(wide.clone(), &found);
+        let kept = keep_clamped(wide.clone(), &found).unwrap();
         assert!(kept.iter().any(|c| matches!(c, Cmd::CopyBuffer { len: 24, .. })));
         let skipped = skip_clamps(wide.clone(), &found);
         assert!(matches!(&skipped[skipped.len() - 2..], [
