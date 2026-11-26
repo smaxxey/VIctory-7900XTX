@@ -5966,10 +5966,24 @@ impl Host {
         for (shadow, at, bytes) in batch.placed.drain(..) {
             shadow.placed_copy(at, &bytes);
         }
+        // A title list can leave a buffer promoted to COPY_DEST, and buffers
+        // decay to COMMON only when an ExecuteCommandLists call ends: the
+        // compare, which takes them as common, goes in a call of its own
+        // after the others (after Jeremy Goldberg's d1fe0bd in
+        // trustno1-coder/VIctory-NVIDIA). Timed runs send each group alone.
+        #[cfg(feature = "diagnostics")]
+        let timed = timing();
+        #[cfg(not(feature = "diagnostics"))]
+        let timed = false;
+        let mut check_alone = None;
         if let Some(check) = card.as_ref().and_then(|c| c.check.clone()) {
-            #[cfg(feature = "diagnostics")]
-            marks.push((lists.len(), crate::copystat::Timed::Compare));
-            lists.push(Some(check));
+            if timed {
+                #[cfg(feature = "diagnostics")]
+                marks.push((lists.len(), crate::copystat::Timed::Compare));
+                lists.push(Some(check));
+            } else {
+                check_alone = Some([Some(check)]);
+            }
         }
         #[cfg(feature = "diagnostics")]
         split.part(4);
@@ -6013,6 +6027,9 @@ impl Host {
                 for to in cuts.into_iter().chain([lists.len()]) {
                     self.queue.ExecuteCommandLists(&lists[from..to]);
                     from = to;
+                }
+                if let Some(check) = &check_alone {
+                    self.queue.ExecuteCommandLists(check);
                 }
                 self.queue.Signal(&self.fence, *submitted)
             };
@@ -6065,12 +6082,18 @@ impl Host {
         #[cfg(not(feature = "diagnostics"))]
         let groups = [(&lists[..], ())];
         submitting(2, runs.len());
+        let last = groups.len().saturating_sub(1);
         for (_i, &(group, _kind)) in groups.iter().enumerate() {
             *submitted += 1;
             let started = std::time::Instant::now();
             // SAFETY: closed lists; the fence and event are ours.
             unsafe {
                 self.queue.ExecuteCommandLists(group);
+                if _i == last
+                    && let Some(check) = &check_alone
+                {
+                    self.queue.ExecuteCommandLists(check);
+                }
                 self.card_sent();
                 let waited = self
                     .queue
