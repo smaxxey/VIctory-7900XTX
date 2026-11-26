@@ -39,6 +39,10 @@ $settings = @{
     VICTORY_EARLY_TABLES = '1'
     # 16 GB of RAM (#281): windows on the card keep their CPU side in plain memory.
     VICTORY_WINDOW_PLAIN = '1'
+    # 16 GB of RAM (trustno1-coder/VIctory-NVIDIA cda4987): windows of title memory in card memory
+    # the CPU maps (resizable BAR, on here: BAR1 = 8192 MiB) while a fifth of the card is free. On a
+    # 16 GB PC with an RTX 3060 12 GB, 3 GB of them took the run from 2-3 fps and a crash to 10-12 fps.
+    VICTORY_WINDOWS_BAR_MB = '2048'
     # 16 GB of RAM (#206): idle textures go under memory pressure, fewer empty blocks are kept.
     VICTORY_RESIDENCY = '1'
     # Pipelines: few workers at the lowest priority on a 10-core laptop CPU (#143).
