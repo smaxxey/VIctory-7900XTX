@@ -601,7 +601,22 @@ mod tests {
         for (cmp, by) in [([0x48, 0x39, 0xd0], 2), ([0x48, 0x39, 0xc8], 1), ([0x4c, 0x39, 0xc0], 8)] {
             // SAFETY: memory of our own, written and run inside it.
             unsafe {
-                let page = VirtualAlloc(std::ptr::null(), 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) as usize;
+                // Within a jump's reach of the stubs. Anywhere, the page can lie more than
+                // 2 GiB from them, and the loop is then emulated but not replaced (no jump
+                // reaches): the stubs are made here if no test has made them yet (crash's
+                // tests emulate loops in heap memory and can make them first, near it, at any
+                // time while this runs), and the page near them.
+                let stubs = {
+                    let mut stubs = STUBS.lock().unwrap_or_else(|e| e.into_inner());
+                    if stubs.is_none() {
+                        *stubs = near(a_clzero_loop_becomes_plain_stores as fn() as usize).map(|place| (place, 0));
+                    }
+                    stubs.map(|(place, _)| place)
+                };
+                let page = match stubs.and_then(near) {
+                    Some(page) => page,
+                    None => VirtualAlloc(std::ptr::null(), 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) as usize,
+                };
                 assert_ne!(page, 0);
                 // A function of (start, end): the start in rax, the end in its register, the
                 // loop at 16, and what rax became.

@@ -821,6 +821,15 @@ pub(crate) unsafe fn texture(
     }
 }
 
+/// Every empty block of staging buffers let go (an upload buffer was
+/// refused: the PC's memory shared with the card is full): the bytes let go.
+pub(crate) fn relieve_staging() -> u64 {
+    let mut pool = lock(&STAGING);
+    let before = pool.blocks();
+    pool.reclaim(now(), 0, true);
+    (before - pool.blocks()) as u64 * BLOCK
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1115,13 +1124,4 @@ mod tests {
             assert!(host.device.GetDeviceRemovedReason().is_ok());
         }
     }
-}
-
-/// Every empty block of staging buffers let go (an upload buffer was
-/// refused: the PC's memory shared with the card is full): the bytes let go.
-pub(crate) fn relieve_staging() -> u64 {
-    let mut pool = lock(&STAGING);
-    let before = pool.blocks();
-    pool.reclaim(now(), 0, true);
-    (before - pool.blocks()) as u64 * BLOCK
 }
