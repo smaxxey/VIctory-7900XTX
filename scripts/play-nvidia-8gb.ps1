@@ -23,7 +23,11 @@ param(
     [hashtable]$More = @{},
     [int]$MinCommitGB = 48,
     [string]$Target = $(if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $PSScriptRoot '..\target' }),
-    [string]$DlssDir
+    [string]$DlssDir,
+    # The runtime's log (its stderr) to this file, stdout beside it (measure-run.ps1 uses these).
+    [string]$Log,
+    # With -Log: hand back the started process instead of waiting for it.
+    [switch]$NoWait
 )
 $settings = @{
     # The card: the first NVIDIA adapter, whatever the hybrid PC calls adapter 0.
@@ -98,4 +102,14 @@ foreach ($entry in $inherited) { Remove-Item "Env:$($entry.Name)" }
 foreach ($k in $settings.Keys) { Set-Item "Env:$k" $settings[$k] }
 $Exe = (Resolve-Path $Exe).Path
 Push-Location (Join-Path $PSScriptRoot '..')   # victory.toml is looked for here
-try { & $victory run $Exe --execute --console series-s } finally { Pop-Location }
+try {
+    if ($Log) {
+        $started = Start-Process -FilePath (Resolve-Path $victory).Path -PassThru -NoNewWindow `
+            -ArgumentList @('run', "`"$Exe`"", '--execute', '--console', 'series-s') `
+            -WorkingDirectory (Get-Location).Path -RedirectStandardError $Log -RedirectStandardOutput "$Log.out"
+        if ($NoWait) { return $started }
+        $started.WaitForExit()
+        exit $started.ExitCode
+    }
+    & $victory run $Exe --execute --console series-s
+} finally { Pop-Location }
