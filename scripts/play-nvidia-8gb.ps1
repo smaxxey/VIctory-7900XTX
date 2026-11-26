@@ -49,6 +49,9 @@ $settings = @{
     VICTORY_PIPELINE_WORKERS = '4'; VICTORY_PIPELINE_LOWEST = '1'
     # 16 GB of RAM (#164): long driver compiles count against the slow-build limit at first use.
     VICTORY_PIPELINE_LOW_MEMORY = '1'
+    # The title ends itself when its main thread stalls about 30 s, which a 16 GB PC paging can do
+    # (crashes at +0x23cf683 in #251, #145): disarmed on build 1.0.2.1.
+    VICTORY_NO_WATCHDOG = '1'
     # From play.ps1.
     VICTORY_RELAY = '2'; VICTORY_CARD_REHASH_RUNS = '1'; VICTORY_JOIN_COPIES = '1'
     VICTORY_INDIRECT_WINDOW = '1'; VICTORY_RELAY_COPY = '1'; VICTORY_INDIRECT_BATCH = '2'
