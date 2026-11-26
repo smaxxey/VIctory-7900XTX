@@ -366,7 +366,9 @@ pub extern "system" fn XMemFreeDefault(address: *mut c_void, attributes: u64) {
     // whole reservation, or a header-prefixed block.
     unsafe {
         if attributes & ALLOC_32BIT != 0 {
-            VirtualFree(address, 0, MEM_RELEASE);
+            // As the title's own frees: the GPU side forgets what it noted
+            // of the range before the address can be handed out again.
+            title_virtual_free(address, 0, MEM_RELEASE);
             return;
         }
         let user = address.cast::<u8>();
@@ -1192,12 +1194,13 @@ pub extern "system" fn XMemMapPhysicalPages(
     pages: *const usize,
 ) -> *mut c_void {
     let base = address as usize;
-    let Some(len) = n.checked_mul(PAGE) else {
+    // A range that wraps the address space is no range: refused before the
+    // page list is read or anything is unmapped. (With 64 KiB pages, a
+    // length that fits also keeps `from_raw_parts` within its limit.)
+    let Some(len) = n.checked_mul(PAGE).filter(|&len| base.checked_add(len).is_some()) else {
+        tracing::warn!(address = base, n, "XMemMapPhysicalPages: a range past the address space");
         return std::ptr::null_mut();
     };
-    if base.checked_add(len).is_none() {
-        return std::ptr::null_mut();
-    }
     // Read before any lock is taken: a fault in title memory may wait for
     // the mapping call that holds them.
     // SAFETY: the title passes `n` page numbers, or null.
