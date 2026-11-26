@@ -37,6 +37,8 @@ $settings = @{
     VICTORY_RESIDENCY = '1'
     # Pipelines: few workers at the lowest priority on a 10-core laptop CPU (#143).
     VICTORY_PIPELINE_WORKERS = '4'; VICTORY_PIPELINE_LOWEST = '1'
+    # 16 GB of RAM (#164): long driver compiles count against the slow-build limit at first use.
+    VICTORY_PIPELINE_LOW_MEMORY = '1'
     # From play.ps1.
     VICTORY_RELAY = '2'; VICTORY_CARD_REHASH_RUNS = '1'; VICTORY_JOIN_COPIES = '1'
     VICTORY_INDIRECT_WINDOW = '1'; VICTORY_RELAY_COPY = '1'; VICTORY_INDIRECT_BATCH = '2'
@@ -54,6 +56,8 @@ if ($Safe) {
     # Less memory (#206, run xtx-xcuts: 26.3 GB committed, was 29.3): buffers the card reads
     # where the title keeps them, windows cut on 1 MiB.
     $settings.VICTORY_PORT_ALL = '1'; $settings.VICTORY_WINDOW_KB = '1024'
+    # Card steps read fills through placed copies (#105; in the RTX 4080's 27 fps set, #143).
+    $settings.VICTORY_PLACED_FORWARD = '1'
 }
 foreach ($k in $More.Keys) { $settings[$k] = $More[$k] }
 
