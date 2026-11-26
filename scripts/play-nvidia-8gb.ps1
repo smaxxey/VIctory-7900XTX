@@ -5,6 +5,7 @@
 #               (avatarmanz/VIctory-7900XTX#124); the first thing to try
 # -Build        target\diag (the default) or target\release
 # -More         other settings: -More @{VICTORY_CARD_BUFFERS_MB='1024'}
+# -Target       the build folder: CARGO_TARGET_DIR when it is set, else target\ here
 #
 # The values come from runs others made on 8 GB NVIDIA cards (#124, #182, #251, #267)
 # and from the defaults of play.ps1. None of them has been measured on this machine yet.
@@ -17,7 +18,8 @@ param(
     [switch]$Safe,
     [ValidateSet('diag', 'release')][string]$Build = 'diag',
     [hashtable]$More = @{},
-    [int]$MinCommitGB = 48
+    [int]$MinCommitGB = 48,
+    [string]$Target = $(if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $PSScriptRoot '..\target' })
 )
 $settings = @{
     # The card: the first NVIDIA adapter, whatever the hybrid PC calls adapter 0.
@@ -61,7 +63,7 @@ if ($Safe) {
 }
 foreach ($k in $More.Keys) { $settings[$k] = $More[$k] }
 
-$victory = Join-Path $PSScriptRoot "..\target\$Build\victory.exe"
+$victory = Join-Path $Target "$Build\victory.exe"
 if (-not (Test-Path $victory)) { Write-Host "No $victory. Build it first (README.md)."; exit 1 }
 if (-not (Test-Path $Exe)) { Write-Host "No $Exe."; exit 1 }
 $os = Get-CimInstance Win32_OperatingSystem
