@@ -283,3 +283,82 @@ pub(crate) fn record(device: &ID3D12Device, list: &ID3D12GraphicsCommandList, in
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Graphics::Dxgi::Common::*;
+
+    fn texture(device: &ID3D12Device, (w, h): (u32, u32), format: DXGI_FORMAT, flags: D3D12_RESOURCE_FLAGS, state: D3D12_RESOURCE_STATES) -> ID3D12Resource {
+        let heap = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() };
+        let desc = D3D12_RESOURCE_DESC {
+            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+            Width: u64::from(w),
+            Height: h,
+            DepthOrArraySize: 1,
+            MipLevels: 1,
+            Format: format,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Flags: flags,
+            ..Default::default()
+        };
+        let mut made: Option<ID3D12Resource> = None;
+        // SAFETY: plain descriptions and an out pointer.
+        unsafe { device.CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, state, None, &mut made) }.unwrap();
+        made.unwrap()
+    }
+
+    /// The SDK starts on the host card, makes DLSS for 1280x720 to 1920x1080 and
+    /// runs it once, with the inputs in the states `upscale_now` leaves them in.
+    /// Strict where `VICTORY_DLSS_DIR` names the folder of `nvngx_dlss.dll`:
+    /// elsewhere (no NVIDIA card, no DLL) there is nothing to test.
+    #[test]
+    fn dlss_starts_and_upscales_one_frame_on_the_host_card() {
+        let Some(host) = crate::host::host() else {
+            return; // no host GPU
+        };
+        let strict = std::env::var_os("VICTORY_DLSS_DIR").is_some();
+        let Some(mut dlss) = init(&host.device) else {
+            assert!(!strict, "DLSS did not start with VICTORY_DLSS_DIR set");
+            eprintln!("DLSS did not start (no NVIDIA card or no nvngx_dlss.dll): nothing to test");
+            return;
+        };
+        let read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+        let none = D3D12_RESOURCE_FLAG_NONE;
+        let render = (1280, 720);
+        let colour = texture(&host.device, render, DXGI_FORMAT_R16G16B16A16_FLOAT, none, read);
+        let depth = texture(&host.device, render, DXGI_FORMAT_R32_FLOAT, none, read);
+        let motion = texture(&host.device, render, DXGI_FORMAT_R16G16_FLOAT, none, read);
+        let output = texture(
+            &host.device,
+            (1920, 1080),
+            DXGI_FORMAT_R16G16B16A16_FLOAT,
+            D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+            D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+        );
+        let inputs = Inputs {
+            colour: &colour,
+            depth: Some(&depth),
+            motion: Some(&motion),
+            exposure: None,
+            output: &output,
+            jitter: [0.25, -0.25],
+            motion_scale: [1.0, 1.0],
+            render: [render.0, render.1],
+            reset: true,
+            pre_exposure: 1.0,
+            near: 1.0,
+            far: 0.0,
+            frame_ms: 33.3,
+        };
+        *DLSS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Some(Dlss { params: dlss.params, feature: dlss.feature.take() }));
+        let list = host.new_list().unwrap();
+        assert!(record(&host.device, &list.list, &inputs), "DLSS did not make its feature or record its evaluation");
+        list.close();
+        host.execute(&[&list]);
+        let made = DLSS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|d| d.as_ref()).is_some_and(|d| d.feature.is_some());
+        assert!(made, "no DLSS feature kept after the evaluation");
+        // SAFETY: a plain query of the device that ran it.
+        unsafe { host.device.GetDeviceRemovedReason() }.expect("the device survived the evaluation");
+    }
+}

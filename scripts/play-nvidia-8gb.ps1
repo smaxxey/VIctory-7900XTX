@@ -6,6 +6,9 @@
 # -Build        target\diag (the default) or target\release
 # -More         other settings: -More @{VICTORY_CARD_BUFFERS_MB='1024'}
 # -Target       the build folder: CARGO_TARGET_DIR when it is set, else target\ here
+# -DlssDir      the folder of nvngx_dlss.dll (the NVIDIA/DLSS SDK's lib\Windows_x86_64\rel): the
+#               title's FidelityFX upscale becomes DLSS (#203). Needs a build with the dlss
+#               feature (VICTORY_DLSS_SDK set): cargo build --release -p victory --features dlss
 #
 # The values come from runs others made on 8 GB NVIDIA cards (#124, #182, #251, #267)
 # and from the defaults of play.ps1. None of them has been measured on this machine yet.
@@ -19,7 +22,8 @@ param(
     [ValidateSet('diag', 'release')][string]$Build = 'diag',
     [hashtable]$More = @{},
     [int]$MinCommitGB = 48,
-    [string]$Target = $(if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $PSScriptRoot '..\target' })
+    [string]$Target = $(if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $PSScriptRoot '..\target' }),
+    [string]$DlssDir
 )
 $settings = @{
     # The card: the first NVIDIA adapter, whatever the hybrid PC calls adapter 0.
@@ -60,6 +64,10 @@ if ($Safe) {
     $settings.VICTORY_PORT_ALL = '1'; $settings.VICTORY_WINDOW_KB = '1024'
     # Card steps read fills through placed copies (#105; in the RTX 4080's 27 fps set, #143).
     $settings.VICTORY_PLACED_FORWARD = '1'
+}
+if ($DlssDir) {
+    if (-not (Test-Path (Join-Path $DlssDir 'nvngx_dlss.dll'))) { Write-Host "No nvngx_dlss.dll in $DlssDir."; exit 1 }
+    $settings.VICTORY_UPSCALE = 'dlss'; $settings.VICTORY_DLSS_DIR = (Resolve-Path $DlssDir).Path
 }
 foreach ($k in $More.Keys) { $settings[$k] = $More[$k] }
 
