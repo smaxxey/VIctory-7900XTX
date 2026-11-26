@@ -71,6 +71,9 @@ if ($Safe) {
     $settings.VICTORY_PORT_ALL = '1'; $settings.VICTORY_WINDOW_KB = '1024'
     # Card steps read fills through placed copies (#105; in the RTX 4080's 27 fps set, #143).
     $settings.VICTORY_PLACED_FORWARD = '1'
+    # Indirect dispatches wider than 65,535 groups split on 32-lane cards (#10; the strip of blocks
+    # at the bottom of the screen in #35). Experimental.
+    $settings.VICTORY_DISPATCH_SPLIT = '1'
 }
 if ($DlssDir) {
     if (-not (Test-Path (Join-Path $DlssDir 'nvngx_dlss.dll'))) { Write-Host "No nvngx_dlss.dll in $DlssDir."; exit 1 }
