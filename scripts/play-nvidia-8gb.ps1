@@ -6,6 +6,7 @@
 # -Build        target\diag (the default) or target\release
 # -More         other settings: -More @{VICTORY_CARD_BUFFERS_MB='1024'}
 # -Target       the build folder: CARGO_TARGET_DIR when it is set, else target\ here
+# -Pad          the pad only: no GTA V-style keyboard and mouse (VICTORY_KBM_GTA, Belobug #295)
 # -DlssDir      the folder of nvngx_dlss.dll (the NVIDIA/DLSS SDK's lib\Windows_x86_64\rel): the
 #               title's FidelityFX upscale becomes DLSS (#203). Needs a build with the dlss
 #               feature (VICTORY_DLSS_SDK set): cargo build --release -p victory --features dlss
@@ -24,6 +25,7 @@ param(
     [int]$MinCommitGB = 48,
     [string]$Target = $(if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $PSScriptRoot '..\target' }),
     [string]$DlssDir,
+    [switch]$Pad,
     # The runtime's log (its stderr) to this file, stdout beside it (measure-run.ps1 uses these).
     [string]$Log,
     # With -Log: hand back the started process instead of waiting for it.
@@ -60,8 +62,12 @@ $settings = @{
     VICTORY_RELAY = '2'; VICTORY_CARD_REHASH_RUNS = '1'; VICTORY_JOIN_COPIES = '1'
     VICTORY_INDIRECT_WINDOW = '1'; VICTORY_RELAY_COPY = '1'; VICTORY_INDIRECT_BATCH = '2'
     VICTORY_MAP_THREADS = '1'; VICTORY_TITLE_PRIORITIES = '0'; VICTORY_CARD_AWAKE = '1'
-    VICTORY_SHOW_AFTER = '1'; VICTORY_AMBIENT = '0.8'; VICTORY_D3D12_DRED = 'light'
+    VICTORY_SHOW_AFTER = '1'; VICTORY_AMBIENT = '0.8'
 }
+# Light DRED only where it does anything: a diagnostics build (Belobug #327).
+if ($Build -eq 'diag') { $settings.VICTORY_D3D12_DRED = 'light' }
+# Keyboard and mouse as in GTA V on PC (Belobug #295); a pad still takes over when used.
+if (-not $Pad) { $settings.VICTORY_KBM_GTA = '1' }
 if ($Safe) {
     # #124: with these on, 8 GB showed a black world; with them off, the right picture.
     $settings.VICTORY_TEXTURE_NO_WAIT = '0'; $settings.VICTORY_CARD_STEPS = '0'

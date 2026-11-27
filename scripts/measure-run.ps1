@@ -6,7 +6,7 @@
 # the log holds data of the title.
 # -Minutes      close the title after this many minutes (0, the default: when you close it)
 # -Every        seconds between samples (5)
-# Other parameters (-Safe, -Build, -Target, -DlssDir, -More, -MinCommitGB) go to play-nvidia-8gb.ps1.
+# Other parameters (-Safe, -Build, -Target, -DlssDir, -Pad, -More, -MinCommitGB) go to play-nvidia-8gb.ps1.
 param(
     [Parameter(Mandatory)][string]$Exe,
     [string]$Label = 'run',
@@ -17,6 +17,7 @@ param(
     [ValidateSet('diag', 'release')][string]$Build = 'release',
     [string]$Target = $(if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $PSScriptRoot '..\target' }),
     [string]$DlssDir,
+    [switch]$Pad,
     [hashtable]$More = @{},
     [int]$MinCommitGB = 48
 )
@@ -36,6 +37,7 @@ $samples = Join-Path $dir 'samples.csv'
 $play = @{ Exe = $Exe; Build = $Build; Target = $Target; More = $More; MinCommitGB = $MinCommitGB; Log = $log; NoWait = $true }
 if ($Safe) { $play.Safe = $true }
 if ($DlssDir) { $play.DlssDir = $DlssDir }
+if ($Pad) { $play.Pad = $true }
 $p = & (Join-Path $PSScriptRoot 'play-nvidia-8gb.ps1') @play
 if (-not ($p -is [System.Diagnostics.Process])) { Write-Host 'The title did not start (see above).'; exit 1 }
 $null = $p.Handle   # (kept, so that ExitCode can be read when it ends)
